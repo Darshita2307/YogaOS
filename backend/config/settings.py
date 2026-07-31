@@ -9,7 +9,7 @@ https://docs.djangoproject.com/en/6.0/topics/settings/
 For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
-
+from datetime import timedelta
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -37,9 +37,23 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+
+        "rest_framework",
+    "rest_framework_simplejwt",
+    "corsheaders",
+
+    "accounts",
+
+#     rest_framework → Django REST Framework enable karta hai, jisse hum APIs banayenge.
+# rest_framework_simplejwt → JWT (JSON Web Token) based login/authentication ke liye.
+# corsheaders → React frontend ko Django backend se connect hone ki permission deta hai.
+# accounts → Hamara khud ka app, jisme login, register, profile, etc. ka code hoga.
 ]
 
 MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",
+    # Iska purpose hai React frontend ko Django backend se baat karne dena.
+
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -115,3 +129,244 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = "static/"
+
+CORS_ALLOWED_ORIGINS = [
+    "http://localhost:5173",
+]
+
+# Iska matlab kya hai?
+
+# Tumhara project do alag servers par chalega:
+
+# Frontend (React + Vite):
+
+# http://localhost:5173
+
+# Backend (Django):
+
+# http://127.0.0.1:8000
+
+# Browser security ke hisaab se ek website dusri website ko request nahi bhej sakti jab tak backend permission na de.
+
+# Ye line:
+
+# CORS_ALLOWED_ORIGINS = [
+#     "http://localhost:5173",
+# ]
+
+# Django ko batati hai:
+
+# "React application jo http://localhost:5173 par chal rahi hai, uski requests allow karo."
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": (
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+    ),
+
+    "DEFAULT_PERMISSION_CLASSES": (
+        "rest_framework.permissions.IsAuthenticated",
+    ),
+}
+# Iska matlab kya hai?
+# 1. DEFAULT_AUTHENTICATION_CLASSES
+# "rest_framework_simplejwt.authentication.JWTAuthentication"
+
+# Ye Django ko bolta hai:
+
+# "Har request me JWT Token check karo."
+
+# Agar user ke paas valid JWT token hai, to Django us user ko identify kar lega.
+
+# Example:
+
+# Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
+# 2. DEFAULT_PERMISSION_CLASSES
+# "rest_framework.permissions.IsAuthenticated"
+
+# Ye bolta hai:
+
+# "By default sirf logged-in users hi APIs use kar sakte hain."
+
+# Example:
+
+# API	Login Required?
+# /api/profile/	✅ Yes
+# /api/my-classes/	✅ Yes
+# /api/payments/	✅ Yes
+
+# Agar koi bina login ke request bhejega to response milega:
+
+# {
+#     "detail": "Authentication credentials were not provided."
+# }
+# Agar kuch APIs public rakhni ho?
+
+# Jaise:
+
+# Register
+# Login
+# Forgot Password
+
+# To un specific views me permission override karte hain:
+
+# from rest_framework.permissions import AllowAny
+# from rest_framework.views import APIView
+
+# class RegisterView(APIView):
+#     permission_classes = [AllowAny]
+
+# Ya function-based view me:
+
+# from rest_framework.decorators import api_view, permission_classes
+# from rest_framework.permissions import AllowAny
+
+# @api_view(["POST"])
+# @permission_classes([AllowAny])
+# def login(request):
+#     ...
+
+# Isliye jo line likhi hai:
+
+# "This means every API is protected unless we explicitly allow anonymous access."
+
+# iska simple matlab hai:
+
+# Default me sab APIs secure hain. Sirf jin APIs ko hum AllowAny denge (jaise Login aur Register), wahi bina login ke access ho payengi.
+
+# Ye production-level applications me bahut common aur recommended approach hai.
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ROTATE_REFRESH_TOKENS": True,
+}
+# Koi baat nahi. Is concept ko **real life example** se samajhte hain.
+
+# ### Socho tum ek mall me jaate ho.
+
+# Gate par security guard tumhe ek **Visitor Pass** deta hai.
+
+# Ye pass sirf **30 minutes** ke liye valid hai.
+
+# Is Visitor Pass ko hi **Access Token** samjho.
+
+# ---
+
+# ### 30 minutes baad kya hoga?
+
+# Visitor Pass expire ho gaya.
+
+# Ab tumhare paas ek aur card hai jo **7 din** tak valid hai.
+
+# Ye **Refresh Token** hai.
+
+# Tum us card ko guard ko dikhaoge aur wo tumhe **naya Visitor Pass** de dega.
+
+# Tumhe dubara registration desk par jaane ki zarurat nahi.
+
+# ---
+
+# ### Agar 7 din bhi nikal gaye?
+
+# Ab Refresh Token bhi expire.
+
+# Ab tumhe fir se login karna padega (jaise mall me fir se entry lena).
+
+# ---
+
+# ## Ab code samjho
+
+# ### 1.
+
+# ```python
+# "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30)
+# ```
+
+# Matlab:
+
+# 👉 Login ke baad jo Access Token milega, wo **30 minutes** tak chalega.
+
+# ---
+
+# ### 2.
+
+# ```python
+# "REFRESH_TOKEN_LIFETIME": timedelta(days=7)
+# ```
+
+# Matlab:
+
+# 👉 Refresh Token **7 din** tak chalega.
+
+# Is 7 din ke andar bina password dale naye Access Token mil sakte hain.
+
+# ---
+
+# ### 3.
+
+# ```python
+# "ROTATE_REFRESH_TOKENS": True
+# ```
+
+# Ye sabse confusing part hai.
+
+# Maan lo login ke time mila:
+
+# ```
+# Refresh Token = ABC123
+# ```
+
+# 30 min baad tumne use kiya.
+
+# Agar `ROTATE_REFRESH_TOKENS = False` hota:
+
+# ```
+# Purana Refresh Token = ABC123
+# Naya Access Token
+# ```
+
+# Har baar wahi `ABC123` use hota.
+
+# ---
+
+# Lekin agar
+
+# ```python
+# ROTATE_REFRESH_TOKENS = True
+# ```
+
+# to hoga:
+
+# ```
+# Purana Refresh Token = ABC123 ❌
+# Naya Refresh Token = XYZ789 ✅
+# Naya Access Token
+# ```
+
+# Har refresh ke baad **naya Refresh Token** milta hai aur purana bekaar ho jata hai.
+
+# Ye zyada secure hai.
+
+# ---
+
+# ## YogaOS me example
+
+# 1. User login karta hai.
+# 2. Django deta hai:
+
+#    * Access Token (30 min)
+#    * Refresh Token (7 days)
+# 3. User profile dekh raha hai, classes dekh raha hai.
+# 4. 30 min baad Access Token expire.
+# 5. App automatically Refresh Token se naya Access Token le leti hai.
+# 6. User ko pata bhi nahi chalta.
+# 7. Agar 7 din bhi nikal gaye, tab user ko dobara login karna padega.
+
+# ### Ek line me yaad rakho:
+
+# * **Access Token = Chhoti duration ka permission pass (30 min)**
+# * **Refresh Token = Naya permission pass banwane ka card (7 din)**
+# * **Rotate Refresh Tokens = Har baar naya card milta hai, purana card invalid ho jata hai.**
+
+
+AUTH_USER_MODEL = "accounts.User"
